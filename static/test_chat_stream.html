@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INTJ 智脑团 - 流式对话测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            padding: 30px;
+            border-bottom: 1px solid #222;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            color: #fff;
+        }
+
+        .header .subtitle {
+            color: #666;
+            margin-top: 8px;
+            font-size: 14px;
+        }
+
+        .chat-container {
+            flex: 1;
+            max-width: 800px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding-bottom: 20px;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message-user {
+            text-align: right;
+        }
+
+        .message-user .bubble {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            display: inline-block;
+            padding: 12px 18px;
+            border-radius: 18px;
+            border-bottom-right-radius: 4px;
+            max-width: 80%;
+        }
+
+        .message-ai {
+            display: flex;
+            gap: 12px;
+        }
+
+        .avatar {
+            width: 36px;
+            height: 36px;
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+
+        .message-ai .bubble {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            padding: 16px 20px;
+            border-radius: 18px;
+            border-bottom-left-radius: 4px;
+            max-width: 80%;
+            line-height: 1.7;
+            white-space: pre-wrap;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 12px;
+            padding: 20px 0;
+            border-top: 1px solid #222;
+        }
+
+        input {
+            flex: 1;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 24px;
+            padding: 14px 24px;
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #6366f1;
+        }
+
+        button {
+            background: #6366f1;
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            font-size: 20px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #5558dd;
+        }
+
+        button:disabled {
+            background: #333;
+            cursor: not-allowed;
+        }
+
+        .typing {
+            display: flex;
+            gap: 4px;
+            padding: 8px 0;
+        }
+
+        .typing span {
+            width: 8px;
+            height: 8px;
+            background: #666;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out;
+        }
+
+        .typing span:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+
+        .typing span:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            80%,
+            100% {
+                transform: scale(0);
+            }
+
+            40% {
+                transform: scale(1);
+            }
+        }
+
+        .status {
+            text-align: center;
+            padding: 10px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .status.success {
+            color: #22c55e;
+        }
+
+        .status.error {
+            color: #ef4444;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>🧠 INTJ 智脑团</h1>
+        <div class="subtitle">战略洞察 · 逻辑解构 · 行动指南</div>
+    </div>
+
+    <div class="chat-container">
+        <div class="messages" id="messages"></div>
+
+        <div class="input-area">
+            <input type="text" id="input" placeholder="输入你的问题..." onkeypress="if(event.key==='Enter')sendMessage()">
+            <button onclick="sendMessage()" id="sendBtn">↑</button>
+        </div>
+    </div>
+
+    <div class="status" id="status">就绪</div>
+
+    <script>
+        const API_URL = 'http://localhost:8000/api/v1/intj/chat/stream';
+        const messagesEl = document.getElementById('messages');
+        const inputEl = document.getElementById('input');
+        const sendBtn = document.getElementById('sendBtn');
+        const statusEl = document.getElementById('status');
+
+        function setStatus(text, type = '') {
+            statusEl.textContent = text;
+            statusEl.className = 'status ' + type;
+        }
+
+        function addMessage(role, content) {
+            const div = document.createElement('div');
+            div.className = 'message message-' + role;
+
+            if (role === 'user') {
+                div.innerHTML = `<div class="bubble">${escapeHtml(content)}</div>`;
+            } else {
+                div.innerHTML = `
+                    <div class="avatar">🧠</div>
+                    <div class="bubble">${escapeHtml(content)}</div>
+                `;
+            }
+
+            messagesEl.appendChild(div);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+            return div;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function sendMessage() {
+            const text = inputEl.value.trim();
+            if (!text) return;
+
+            inputEl.value = '';
+            sendBtn.disabled = true;
+
+            // Add user message
+            addMessage('user', text);
+
+            // Add AI typing placeholder
+            const aiDiv = addMessage('ai', '');
+            const bubble = aiDiv.querySelector('.bubble');
+            bubble.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+
+            setStatus('正在思考...', '');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text, user_id: "test_user" })
+                });
+
+                if (!response.ok) throw new Error('API Error: ' + response.status);
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                let aiContent = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+
+                    // Parse SSE
+                    const lines = buffer.split('\n\n');
+                    buffer = lines.pop();
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.substring(6));
+                                if (data.type === 'text') {
+                                    aiContent += data.content;
+                                    bubble.textContent = aiContent;
+                                    messagesEl.scrollTop = messagesEl.scrollHeight;
+                                }
+                            } catch (e) { }
+                        }
+                    }
+                }
+
+                if (!aiContent) {
+                    bubble.textContent = '(无响应内容)';
+                }
+
+                setStatus('完成', 'success');
+
+            } catch (e) {
+                console.error(e);
+                bubble.textContent = '错误: ' + e.message;
+                setStatus('错误: ' + e.message, 'error');
+            }
+
+            sendBtn.disabled = false;
+            inputEl.focus();
+        }
+
+        // Test connection on load
+        fetch('http://localhost:8000/health')
+            .then(r => r.json())
+            .then(d => setStatus('后端已连接: ' + d.status, 'success'))
+            .catch(e => setStatus('后端连接失败', 'error'));
+    </script>
+</body>
+
+</html>

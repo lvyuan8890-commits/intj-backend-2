@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INTJ 智脑团</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            padding: 20px;
+            border-bottom: 1px solid #222;
+        }
+
+        .header h1 {
+            font-size: 24px;
+        }
+
+        .header .subtitle {
+            color: #666;
+            margin-top: 6px;
+            font-size: 13px;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* 左侧对话区 */
+        .chat-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #222;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .message-user {
+            text-align: right;
+        }
+
+        .message-user .bubble {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            display: inline-block;
+            padding: 12px 18px;
+            border-radius: 18px;
+            max-width: 80%;
+        }
+
+        .message-ai {
+            display: flex;
+            gap: 12px;
+        }
+
+        .avatar {
+            width: 32px;
+            font-size: 24px;
+        }
+
+        .message-ai .bubble {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            padding: 16px;
+            border-radius: 16px;
+            max-width: 80%;
+            line-height: 1.7;
+            white-space: pre-wrap;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+            padding: 15px;
+            border-top: 1px solid #222;
+        }
+
+        input {
+            flex: 1;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 24px;
+            padding: 12px 20px;
+            color: #fff;
+            font-size: 15px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #6366f1;
+        }
+
+        .send-btn {
+            background: #6366f1;
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .send-btn:disabled {
+            background: #333;
+        }
+
+        /* 右侧工具面板 - 固定在可视区域 */
+        .tools-panel {
+            width: 380px;
+            display: flex;
+            flex-direction: column;
+            background: #0d0d0d;
+            position: sticky;
+            top: 0;
+            height: calc(100vh - 100px);
+            overflow: hidden;
+        }
+
+        .tools-tabs {
+            display: flex;
+            border-bottom: 1px solid #222;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            background: none;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            font-size: 13px;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            border-bottom-color: #6366f1;
+        }
+
+        .tools-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        .tool-section {
+            display: none;
+        }
+
+        .tool-section.active {
+            display: block;
+        }
+
+        /* 思维链结果卡片 */
+        .chain-card {
+            background: #151515;
+            border: 1px solid #2a2a2a;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 15px;
+        }
+
+        .chain-card.empty {
+            text-align: center;
+            color: #666;
+            padding: 40px 16px;
+        }
+
+        .chain-label {
+            font-size: 11px;
+            color: #888;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .chain-content {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        /* 推演结果 */
+        .result-card {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.15));
+            border: 1px solid #6366f1;
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 15px;
+        }
+
+        .result-card .title {
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .result-item:last-child {
+            border-bottom: none;
+        }
+
+        .result-label {
+            font-size: 13px;
+            color: #aaa;
+        }
+
+        .result-value {
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .result-value.high {
+            color: #22c55e;
+        }
+
+        .result-value.medium {
+            color: #f59e0b;
+        }
+
+        .result-value.low {
+            color: #ef4444;
+        }
+
+        .result-insight {
+            background: #1a1a1a;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 12px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        /* 待办清单 */
+        .todo-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .todo-item {
+            background: #151515;
+            border: 1px solid #2a2a2a;
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: grab;
+        }
+
+        .todo-item:active {
+            cursor: grabbing;
+        }
+
+        .todo-priority {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .todo-priority.high {
+            background: #ef4444;
+        }
+
+        .todo-priority.medium {
+            background: #f59e0b;
+        }
+
+        .todo-priority.low {
+            background: #22c55e;
+        }
+
+        .todo-text {
+            flex: 1;
+            font-size: 13px;
+        }
+
+        .todo-delete {
+            color: #444;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .todo-delete:hover {
+            color: #ef4444;
+        }
+
+        .add-todo {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .add-todo input {
+            flex: 1;
+            padding: 10px 14px;
+            font-size: 13px;
+            border-radius: 8px;
+        }
+
+        .add-btn {
+            background: #6366f1;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 14px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .status {
+            text-align: center;
+            padding: 8px;
+            font-size: 11px;
+            color: #666;
+        }
+
+        .status.success {
+            color: #22c55e;
+        }
+
+        .status.error {
+            color: #ef4444;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>🧠 INTJ 智脑团</h1>
+        <div class="subtitle">战略洞察 · 逻辑解构 · 行动指南</div>
+    </div>
+
+    <div class="main-container">
+        <!-- 左侧对话区 -->
+        <div class="chat-panel">
+            <div class="messages" id="messages"></div>
+            <div class="input-area">
+                <input type="text" id="input" placeholder="输入你的问题..." onkeypress="if(event.key==='Enter')sendMessage()">
+                <button class="send-btn" onclick="sendMessage()" id="sendBtn">↑</button>
+            </div>
+        </div>
+
+        <!-- 右侧工具面板 -->
+        <div class="tools-panel">
+            <div class="tools-tabs">
+                <button class="tab-btn active" onclick="switchTab('chain')">🔗 思维推演</button>
+                <button class="tab-btn" onclick="switchTab('todo')">📋 待办清单</button>
+            </div>
+
+            <div class="tools-content">
+                <!-- 思维推演（自动从对话总结） -->
+                <div class="tool-section active" id="chainSection">
+                    <div class="chain-card empty" id="chainEmpty">
+                        开始对话后，这里会自动总结你的思维并显示推演结果
+                    </div>
+
+                    <div id="chainContent" style="display:none;">
+                        <div class="chain-card">
+                            <div class="chain-label">📌 核心问题</div>
+                            <div class="chain-content" id="coreProblem">-</div>
+                        </div>
+
+                        <div class="chain-card">
+                            <div class="chain-label">🎯 你的选择</div>
+                            <div class="chain-content" id="userChoice">-</div>
+                        </div>
+
+                        <div class="result-card" id="resultCard">
+                            <div class="title">🔮 认知觉醒</div>
+                            <div class="result-item">
+                                <span class="result-label">思维模式</span>
+                                <span class="result-value" id="cognitivePattern">--</span>
+                            </div>
+                            <div class="result-insight" id="blindSpot"
+                                style="border-left: 3px solid #ef4444; padding-left: 12px; margin: 12px 0;">
+                                ⚠️ 盲点：等待分析...
+                            </div>
+                            <div class="result-insight" id="potential"
+                                style="border-left: 3px solid #22c55e; padding-left: 12px; margin: 12px 0;">
+                                ✨ 潜力：等待分析...
+                            </div>
+                            <div class="result-insight" id="nextStep"
+                                style="background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.2)); border: 1px solid #6366f1; font-weight: 600;">
+                                ⚡ 下一步：...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 待办清单 -->
+                <div class="tool-section" id="todoSection">
+                    <div class="todo-list" id="todoList"></div>
+                    <div class="add-todo">
+                        <input type="text" id="newTodo" placeholder="添加任务..."
+                            onkeypress="if(event.key==='Enter')addTodo()">
+                        <button class="add-btn" onclick="addTodo()">+</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="status" id="status">就绪</div>
+
+    <script>
+        const API_URL = 'http://localhost:8000/api/v1/intj/chat/stream';
+        const messagesEl = document.getElementById('messages');
+        const inputEl = document.getElementById('input');
+
+        let conversationHistory = [];
+        let todos = [];
+
+        function setStatus(text, type = '') {
+            const el = document.getElementById('status');
+            el.textContent = text;
+            el.className = 'status ' + type;
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tool-section').forEach(s => s.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(tab + 'Section').classList.add('active');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function addMessage(role, content) {
+            const div = document.createElement('div');
+            div.className = 'message message-' + role;
+            if (role === 'user') {
+                div.innerHTML = `<div class="bubble">${escapeHtml(content)}</div>`;
+            } else {
+                div.innerHTML = `<div class="avatar">🧠</div><div class="bubble">${escapeHtml(content)}</div>`;
+            }
+            messagesEl.appendChild(div);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+            return div;
+        }
+
+        // 调用后端认知链分析API
+        async function updateChainPanel() {
+            if (conversationHistory.length === 0) return;
+
+            document.getElementById('chainEmpty').style.display = 'none';
+            document.getElementById('chainContent').style.display = 'block';
+
+            // 显示加载状态
+            document.getElementById('cognitivePattern').textContent = '分析中...';
+            document.getElementById('coreProblem').textContent = '整合对话上下文...';
+
+            try {
+                const response = await fetch('http://localhost:8000/api/v1/cognitive/analyze-chain', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ conversation: conversationHistory })
+                });
+
+                if (!response.ok) throw new Error('API Error');
+
+                const data = await response.json();
+
+                // 更新思维链展示
+                document.getElementById('coreProblem').textContent = data.core_problem;
+                document.getElementById('userChoice').textContent = data.thinking_chain;
+                document.getElementById('cognitivePattern').textContent = data.cognitive_pattern;
+                document.getElementById('blindSpot').textContent = data.blind_spot;
+                document.getElementById('potential').textContent = data.potential;
+                document.getElementById('nextStep').textContent = '⚡ ' + data.next_action;
+
+                // 更新待办清单
+                if (data.todos && data.todos.length > 0) {
+                    data.todos.forEach(todo => {
+                        if (!todos.find(t => t.text === todo)) {
+                            todos.push({ text: todo, priority: 'high' });
+                        }
+                    });
+                    renderTodos();
+                }
+
+            } catch (e) {
+                console.error('Cognitive chain analysis failed:', e);
+                // 使用后备分析
+                fallbackAnalysis();
+            }
+        }
+
+        // 后备分析（当API失败时）
+        function fallbackAnalysis() {
+            const userMsgs = conversationHistory.filter(m => m.role === 'user');
+            const allText = userMsgs.map(m => m.content).join(' ');
+
+            let pattern = '探索状态';
+            let blindSpot = '⚠️ 继续对话以获得更深入的分析';
+            let potential = '✨ 你正在积极寻求改变';
+            let nextStep = '⚡ 明确一个可执行的目标';
+
+            if (allText.includes('不知道') || allText.includes('迷茫')) {
+                pattern = '决策瘫痪';
+                blindSpot = '⚠️ 你在寻找"完美答案"，但它来自行动，不是思考';
+                potential = '✨ 你的谨慎是优势';
+                nextStep = '⚡ 选一个70分的选项，立即行动';
+            }
+
+            document.getElementById('cognitivePattern').textContent = pattern;
+            document.getElementById('blindSpot').textContent = blindSpot;
+            document.getElementById('potential').textContent = potential;
+            document.getElementById('nextStep').textContent = nextStep;
+        }
+
+        // 从AI回复自动提取待办
+        function autoAddTodo(aiMsg) {
+            // 简单提取（实际应用LLM解析）
+            if (aiMsg.includes('行动') && !todos.find(t => t.text.includes('行动'))) {
+                todos.push({ text: '执行关键行动', priority: 'high' });
+            }
+            if (aiMsg.includes('思考') && !todos.find(t => t.text.includes('思考'))) {
+                todos.push({ text: '深入思考问题本质', priority: 'medium' });
+            }
+            renderTodos();
+        }
+
+        async function sendMessage() {
+            const text = inputEl.value.trim();
+            if (!text) return;
+
+            inputEl.value = '';
+            document.getElementById('sendBtn').disabled = true;
+
+            addMessage('user', text);
+            conversationHistory.push({ role: 'user', content: text });
+
+            const aiDiv = addMessage('ai', '');
+            const bubble = aiDiv.querySelector('.bubble');
+            bubble.textContent = '...';
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text, user_id: "test_user" })
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                let aiContent = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n\n');
+                    buffer = lines.pop();
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.substring(6));
+                                if (data.type === 'text') {
+                                    aiContent += data.content;
+                                    bubble.textContent = aiContent;
+                                    messagesEl.scrollTop = messagesEl.scrollHeight;
+                                }
+                            } catch (e) { }
+                        }
+                    }
+                }
+
+                if (!aiContent) bubble.textContent = '(无响应)';
+                conversationHistory.push({ role: 'assistant', content: aiContent });
+
+                // 自动更新思维推演面板（调用后端API分析完整对话历史）
+                updateChainPanel();
+
+                setStatus('完成', 'success');
+
+            } catch (e) {
+                bubble.textContent = '连接错误';
+                setStatus('错误', 'error');
+            }
+
+            document.getElementById('sendBtn').disabled = false;
+        }
+
+        // 待办清单
+        function renderTodos() {
+            const list = document.getElementById('todoList');
+            list.innerHTML = todos.map((todo, i) => `
+                <div class="todo-item" draggable="true" data-index="${i}">
+                    <div class="todo-priority ${todo.priority}"></div>
+                    <div class="todo-text">${escapeHtml(todo.text)}</div>
+                    <div class="todo-delete" onclick="deleteTodo(${i})">✕</div>
+                </div>
+            `).join('');
+        }
+
+        function addTodo() {
+            const input = document.getElementById('newTodo');
+            const text = input.value.trim();
+            if (!text) return;
+            todos.push({ text, priority: 'medium' });
+            input.value = '';
+            renderTodos();
+        }
+
+        function deleteTodo(index) {
+            todos.splice(index, 1);
+            renderTodos();
+        }
+
+        // 初始化
+        fetch('http://localhost:8000/health')
+            .then(r => r.json())
+            .then(() => setStatus('已连接', 'success'))
+            .catch(() => setStatus('连接失败', 'error'));
+    </script>
+</body>
+
+</html>

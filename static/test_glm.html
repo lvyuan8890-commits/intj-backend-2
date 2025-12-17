@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GLM-Realtime API 测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3a 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 2.5rem;
+        }
+        
+        .status-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 12px;
+        }
+        
+        .status-dot.pending { background: #ffc107; }
+        .status-dot.success { background: #4caf50; }
+        .status-dot.error { background: #f44336; }
+        .status-dot.active { background: #2196f3; animation: pulse 1s infinite; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .btn {
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border: none;
+            padding: 16px 32px;
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: block;
+            width: 100%;
+            margin-bottom: 12px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn.recording {
+            background: linear-gradient(90deg, #f44336, #e91e63);
+            animation: pulse 1s infinite;
+        }
+        
+        .log-container {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 16px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: 'Consolas', monospace;
+            font-size: 0.9rem;
+        }
+        
+        .log-item {
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .log-item.info { color: #90caf9; }
+        .log-item.success { color: #a5d6a7; }
+        .log-item.error { color: #ef9a9a; }
+        .log-item.audio { color: #ce93d8; }
+        
+        .message-container {
+            margin-top: 20px;
+        }
+        
+        .message {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px 16px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+        }
+        
+        .message.user {
+            background: rgba(102, 126, 234, 0.3);
+            margin-left: 40px;
+        }
+        
+        .message.assistant {
+            background: rgba(118, 75, 162, 0.3);
+            margin-right: 40px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ GLM-Realtime 测试</h1>
+        
+        <div class="status-card">
+            <h3 style="margin-bottom: 16px;">连接状态</h3>
+            <div class="status-item">
+                <div class="status-dot pending" id="ws-status"></div>
+                <span id="ws-status-text">WebSocket: 未连接</span>
+            </div>
+        </div>
+        
+        <div class="status-card">
+            <button class="btn" id="connect-btn" onclick="connect()">连接 WebSocket</button>
+            <button class="btn" id="send-btn" onclick="sendTestMessage()" disabled>发送测试消息</button>
+            <button class="btn" id="disconnect-btn" onclick="disconnect()" disabled>断开连接</button>
+        </div>
+        
+        <div class="status-card">
+            <h3 style="margin-bottom: 16px;">日志</h3>
+            <div class="log-container" id="log"></div>
+        </div>
+        
+        <div class="status-card message-container">
+            <h3 style="margin-bottom: 16px;">对话</h3>
+            <div id="messages"></div>
+        </div>
+    </div>
+    
+    <script>
+        let ws = null;
+        const WS_URL = 'ws://localhost:8000/api/v1/live-chat/ws/stepaudio';
+        
+        function log(type, message) {
+            const logEl = document.getElementById('log');
+            const item = document.createElement('div');
+            item.className = `log-item ${type}`;
+            item.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logEl.appendChild(item);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+        
+        function updateStatus(connected) {
+            const dot = document.getElementById('ws-status');
+            const text = document.getElementById('ws-status-text');
+            const connectBtn = document.getElementById('connect-btn');
+            const sendBtn = document.getElementById('send-btn');
+            const disconnectBtn = document.getElementById('disconnect-btn');
+            
+            if (connected) {
+                dot.className = 'status-dot success';
+                text.textContent = 'WebSocket: 已连接';
+                connectBtn.disabled = true;
+                sendBtn.disabled = false;
+                disconnectBtn.disabled = false;
+            } else {
+                dot.className = 'status-dot pending';
+                text.textContent = 'WebSocket: 未连接';
+                connectBtn.disabled = false;
+                sendBtn.disabled = true;
+                disconnectBtn.disabled = true;
+            }
+        }
+        
+        function addMessage(role, content) {
+            const messagesEl = document.getElementById('messages');
+            const msg = document.createElement('div');
+            msg.className = `message ${role}`;
+            msg.textContent = `${role === 'user' ? '👤' : '🤖'} ${content}`;
+            messagesEl.appendChild(msg);
+        }
+        
+        function connect() {
+            log('info', `正在连接到 ${WS_URL}...`);
+            
+            ws = new WebSocket(WS_URL);
+            
+            ws.onopen = () => {
+                log('success', '✅ WebSocket 连接成功!');
+                updateStatus(true);
+            };
+            
+            ws.onmessage = (event) => {
+                if (event.data instanceof Blob) {
+                    log('audio', `📥 收到音频数据: ${event.data.size} bytes`);
+                } else {
+                    try {
+                        const data = JSON.parse(event.data);
+                        log('info', `📥 收到消息: ${data.type}`);
+                        
+                        if (data.type === 'text') {
+                            addMessage(data.role || 'assistant', data.content);
+                        } else if (data.type === 'error') {
+                            log('error', `❌ 服务器错误: ${data.content}`);
+                        }
+                    } catch (e) {
+                        log('info', `📥 收到消息: ${event.data}`);
+                    }
+                }
+            };
+            
+            ws.onerror = (error) => {
+                log('error', `❌ WebSocket 错误: ${error.message || '连接失败'}`);
+            };
+            
+            ws.onclose = () => {
+                log('info', '🔌 WebSocket 已断开');
+                updateStatus(false);
+            };
+        }
+        
+        function sendTestMessage() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                // Send a simple text message (for testing)
+                const testData = new Uint8Array(16000); // 1 second of silence at 16kHz
+                ws.send(testData.buffer);
+                log('info', '📤 已发送测试音频数据');
+            }
+        }
+        
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INTJ Mentor - Discovery</title>
+    <style>
+        :root {
+            --primary-bg: #121212;
+            --secondary-bg: #1e1e1e;
+            --accent-ni: #9b59b6;
+            /* Purple for Ni */
+            --accent-te: #3498db;
+            /* Blue for Te */
+            --accent-fi: #e74c3c;
+            /* Red for Fi */
+            --text-main: #ecf0f1;
+            --text-muted: #bdc3c7;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--primary-bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 沉浸式开场 */
+        .intro-section {
+            text-align: center;
+            margin-bottom: 40px;
+            transition: opacity 0.5s ease;
+        }
+
+        .intro-title {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff, #bdc3c7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .intro-subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            line-height: 1.6;
+        }
+
+        /* 二选一卡片 */
+        .choice-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .choice-card {
+            background: var(--secondary-bg);
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 25px 20px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .choice-card:hover {
+            transform: translateY(-5px);
+            border-color: #555;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .choice-card.ni:hover {
+            border-color: var(--accent-ni);
+        }
+
+        .choice-card.te:hover {
+            border-color: var(--accent-te);
+        }
+
+        .choice-icon {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .choice-title {
+            font-weight: 700;
+            font-size: 1.2rem;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .choice-desc {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        /* 对话界面 (初始隐藏) */
+        .chat-interface {
+            display: none;
+            background: var(--secondary-bg);
+            border-radius: 16px;
+            height: 500px;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            line-height: 1.5;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            background: #2c3e50;
+            color: #ecf0f1;
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.ai.ni-mode {
+            border-left: 3px solid var(--accent-ni);
+        }
+
+        .message.ai.te-mode {
+            border-left: 3px solid var(--accent-te);
+        }
+
+        .message.ai.fi-mode {
+            border-left: 3px solid var(--accent-fi);
+        }
+
+        .typing-indicator {
+            display: none;
+            padding: 10px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            font-style: italic;
+        }
+
+        .input-area {
+            padding: 15px;
+            background: #1a1a1a;
+            border-top: 1px solid #333;
+            display: none;
+            /* Auto mode for FPS initially, shown after first turn */
+            gap: 10px;
+        }
+
+        .input-area input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            background: #2a2a2a;
+            color: white;
+            outline: none;
+        }
+
+        .input-area input:focus {
+            border-color: #3498db;
+        }
+
+        .input-area button {
+            padding: 0 20px;
+            border-radius: 8px;
+            border: none;
+            background: #3498db;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .input-area button:hover {
+            background: #2980b9;
+        }
+
+        /* 隐藏的调试开关 */
+        .debug-toggle {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            opacity: 0.1;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="debug-toggle" onclick="toggleDebug()">🔍</div>
+
+    <div class="container" id="main-container">
+        <!-- 1. 开场白 -->
+        <div class="intro-section" id="intro">
+            <div class="intro-title">INTJ Life Mentor</div>
+            <div class="intro-subtitle">在混乱中寻找秩序，在迷茫中构建未来。<br>告诉我，你现在最大的阻碍是什么？</div>
+        </div>
+
+        <!-- 2. 直击痛点二选一 (FPS Trigger) -->
+        <div class="choice-container" id="choices">
+            <!-- Option A: 迷茫 (Ni) -->
+            <div class="choice-card ni" onclick="startFPS('Ni')">
+                <span class="choice-icon">🌫️</span>
+                <span class="choice-title">我看不到未来</span>
+                <span class="choice-desc">生活像白开水，缺乏方向感，不知道为了什么而努力。</span>
+            </div>
+
+            <!-- Option B: 焦虑 (Te) -->
+            <div class="choice-card te" onclick="startFPS('Te')">
+                <span class="choice-icon">🔥</span>
+                <span class="choice-title">事情多到做不完</span>
+                <span class="choice-desc">有目标但没路径，每天都很忙，却感觉在原地打转。</span>
+            </div>
+        </div>
+
+        <!-- 3. 对话界面 -->
+        <div class="chat-interface" id="chat">
+            <div class="chat-messages" id="msg-box">
+                <!-- Messages will appear here -->
+            </div>
+            <div class="typing-indicator" id="typing">Mentor is thinking...</div>
+
+            <!-- 输入区域 -->
+            <div class="input-area" id="input-section">
+                <input type="text" id="user-input" placeholder="Type your reply here..."
+                    onkeypress="handleKeyPress(event)">
+                <button onclick="sendManualMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Markdown Parser -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* Markdown Styles */
+        .message-content h3 {
+            font-size: 1.1rem;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            color: var(--accent-te);
+            border-bottom: 1px solid #444;
+            padding-bottom: 5px;
+        }
+
+        .message-content ul,
+        .message-content ol {
+            margin: 5px 0;
+            padding-left: 20px;
+        }
+
+        .message-content li {
+            margin-bottom: 5px;
+        }
+
+        .message-content strong {
+            color: #fff;
+            font-weight: 700;
+        }
+
+        .message-content blockquote {
+            border-left: 3px solid var(--accent-ni);
+            margin: 10px 0;
+            padding-left: 10px;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        /* Table Styles for Decision Matrix */
+        .message-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 0.9rem;
+        }
+
+        .message-content th,
+        .message-content td {
+            border: 1px solid #444;
+            padding: 8px 12px;
+            text-align: left;
+        }
+
+        .message-content th {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: var(--accent-te);
+        }
+
+        .message-content tr:nth-child(even) {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        /* Tool Badge */
+        .tool-badge {
+            display: inline-block;
+            background: #2c3e50;
+            border: 1px solid var(--accent-te);
+            color: var(--accent-te);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+    </style>
+    <script>
+        // 预设的"真实"用户独白，模拟用户点击卡片后的心理活动
+        const USER_MONOLOGUES = {
+            'Ni': "我觉得生活毫无意义，每天重复机械的动作，我看不到五年后的自己在哪里。我很迷茫。",
+            'Te': "我想要改变现状，想搞副业，想学AI，但完全不知道从哪下手，时间根本不够用，太焦虑了。"
+        };
+
+        const TEST_USER_ID = "fps_user_" + Math.floor(Math.random() * 10000);
+
+        function startFPS(type) {
+            // 1. UI Transition
+            document.getElementById('intro').style.display = 'none';
+            document.getElementById('choices').style.display = 'none';
+            document.getElementById('chat').style.display = 'flex';
+
+            // 2. Show User Message (Simulated)
+            const userMsg = USER_MONOLOGUES[type];
+            addMessage(userMsg, 'user');
+
+            // 3. Call Backend
+            callBackend(userMsg, true);
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') sendManualMessage();
+        }
+
+        function sendManualMessage() {
+            const input = document.getElementById('user-input');
+            const msg = input.value.trim();
+            if (!msg) return;
+
+            addMessage(msg, 'user');
+            input.value = '';
+            callBackend(msg, false);
+        }
+
+        async function callBackend(msg, isFirstTurn) {
+            const typing = document.getElementById('typing');
+            typing.style.display = 'block';
+
+            // If it's not the first turn, scroll to bottom to show typing
+            const msgBox = document.getElementById('msg-box');
+            msgBox.scrollTop = msgBox.scrollHeight;
+
+            try {
+                const response = await fetch('/api/v1/intj/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: TEST_USER_ID,
+                        message: msg
+                    })
+                });
+
+                const data = await response.json();
+                typing.style.display = 'none';
+
+                // Determine style based on diagnosis
+                let modeClass = '';
+                if (data.analysis) {
+                    const deficit = data.analysis.primary_deficit;
+                    if (deficit.includes('Ni')) modeClass = 'ni-mode';
+                    if (deficit.includes('Te')) modeClass = 'te-mode';
+                    if (deficit.includes('Fi')) modeClass = 'fi-mode';
+                }
+
+                addMessage(data.text, 'ai', modeClass);
+
+                // Show input area after first response
+                if (isFirstTurn) {
+                    document.getElementById('input-section').style.display = 'flex';
+                }
+
+            } catch (e) {
+                typing.style.display = 'none';
+                addMessage("连接断开。请检查后端服务。", 'ai');
+                console.error(e);
+            }
+        }
+
+        function addMessage(text, role, modeClass = '') {
+            const box = document.getElementById('msg-box');
+            const div = document.createElement('div');
+            div.className = `message ${role} ${modeClass}`;
+
+            // Format Content
+            let htmlContent = text;
+            if (role === 'ai') {
+                try {
+                    // Use Marked.js for AI responses
+                    htmlContent = marked.parse(text);
+                } catch (e) {
+                    console.error("Markdown parse error", e);
+                    htmlContent = text.replace(/\\n/g, '<br>');
+                }
+            }
+
+            div.innerHTML = `<div class="message-content">${htmlContent}</div>`;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function toggleDebug() {
+            alert("Debug info is currently hidden for immersion.");
+        }
+    </script>
+</body>
+
+</html>

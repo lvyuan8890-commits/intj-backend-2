@@ -1,0 +1,37 @@
+fastapi
+uvicorn
+pydantic
+pydantic-settings
+langchain
+chromadb
+python-dotenv
+psycopg2-binary
+redis
+python-multipart
+httpx
+sqlalchemy
+websockets
+numpy
+
+# AI Services
+zhipuai
+faster-whisper
+
+# Step-Audio 2 dependencies
+transformers==4.49.0
+librosa>=0.10.0
+soundfile>=0.12.1
+huggingface-hub>=0.20.0
+
+# PyTorch 和音频处理（请根据您的 CUDA 版本选择合适的安装方式）
+# 详见 requirements_stepaudio.txt
+
+# Authentication dependencies
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+bcrypt==4.2.1
+
+# Testing dependencies
+pytest==8.3.4
+pytest-asyncio==0.24.0
+pytest-cov==6.0.0

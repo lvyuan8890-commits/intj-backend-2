@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>认知工具面板测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0a0a0a;
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #a5b4fc;
+        }
+
+        .test-section {
+            background: #1a1a1a;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .test-section h2 {
+            color: #6366f1;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+
+        .status.pending {
+            background: #444;
+            color: #888;
+        }
+
+        .status.running {
+            background: rgba(99, 102, 241, 0.3);
+            color: #a5b4fc;
+        }
+
+        .status.success {
+            background: rgba(34, 197, 94, 0.3);
+            color: #86efac;
+        }
+
+        .status.failed {
+            background: rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+        }
+
+        button {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: #fff;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .log-area {
+            background: #0d0d0d;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            font-family: monospace;
+            font-size: 13px;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        .log-success {
+            color: #86efac;
+        }
+
+        .log-error {
+            color: #fca5a5;
+        }
+
+        .log-info {
+            color: #93c5fd;
+        }
+
+        .result-card {
+            background: rgba(30, 30, 30, 0.8);
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .result-item {
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .result-label {
+            color: #a5b4fc;
+            font-size: 12px;
+            margin-bottom: 5px;
+        }
+
+        .result-value {
+            color: #fff;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🧠 认知工具面板测试</h1>
+
+        <!-- 测试1: API连通性 -->
+        <div class="test-section">
+            <h2>1. 后端API连通性测试 <span id="status1" class="status pending">待测试</span></h2>
+            <button onclick="testAPI()">测试API连接</button>
+            <div id="log1" class="log-area"></div>
+        </div>
+
+        <!-- 测试2: 聊天流式响应 -->
+        <div class="test-section">
+            <h2>2. 聊天流式响应测试 <span id="status2" class="status pending">待测试</span></h2>
+            <button onclick="testChat()">测试聊天</button>
+            <div id="log2" class="log-area"></div>
+        </div>
+
+        <!-- 测试3: 认知分析API -->
+        <div class="test-section">
+            <h2>3. 认知分析API测试 <span id="status3" class="status pending">待测试</span></h2>
+            <button onclick="testCognitive()">测试认知分析</button>
+            <div id="log3" class="log-area"></div>
+            <div id="cognitive-result" class="result-card" style="display:none;"></div>
+        </div>
+
+        <!-- 一键测试 -->
+        <div class="test-section">
+            <h2>🚀 一键自动化测试</h2>
+            <button onclick="runAllTests()">运行所有测试</button>
+            <div id="summary" class="log-area" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://192.168.31.132:8000';
+
+        function log(elementId, message, type = 'info') {
+            const el = document.getElementById(elementId);
+            const className = type === 'success' ? 'log-success' : type === 'error' ? 'log-error' : 'log-info';
+            el.innerHTML += `<span class="${className}">[${new Date().toLocaleTimeString()}] ${message}</span>\n`;
+            el.scrollTop = el.scrollHeight;
+        }
+
+        function setStatus(num, status) {
+            const el = document.getElementById(`status${num}`);
+            el.className = `status ${status}`;
+            el.textContent = status === 'success' ? '通过' : status === 'failed' ? '失败' : status === 'running' ? '测试中' : '待测试';
+        }
+
+        // 测试1: API连通性
+        async function testAPI() {
+            setStatus(1, 'running');
+            document.getElementById('log1').innerHTML = '';
+
+            try {
+                log('log1', '正在测试API连接...', 'info');
+                const res = await fetch(`${API_BASE}/api/v1/health`);
+                if (res.ok) {
+                    log('log1', `✅ API连接成功 (状态: ${res.status})`, 'success');
+                    setStatus(1, 'success');
+                    return true;
+                } else {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+            } catch (e) {
+                log('log1', `❌ API连接失败: ${e.message}`, 'error');
+                // 尝试备用健康检查
+                try {
+                    const res2 = await fetch(`${API_BASE}/docs`);
+                    if (res2.ok) {
+                        log('log1', '✅ 备用检查通过 (docs端点可用)', 'success');
+                        setStatus(1, 'success');
+                        return true;
+                    }
+                } catch (e2) {
+                    log('log1', `❌ 备用检查也失败: ${e2.message}`, 'error');
+                }
+                setStatus(1, 'failed');
+                return false;
+            }
+        }
+
+        // 测试2: 聊天流式响应
+        async function testChat() {
+            setStatus(2, 'running');
+            document.getElementById('log2').innerHTML = '';
+
+            try {
+                log('log2', '发送测试消息: "你好，请简短介绍一下INTJ"', 'info');
+
+                const res = await fetch(`${API_BASE}/api/v1/intj/chat/stream`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: '你好，请简短介绍一下INTJ' })
+                });
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                let fullText = '';
+                let chunkCount = 0;
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value, { stream: true });
+                    chunkCount++;
+
+                    // 解析SSE
+                    const lines = chunk.split('\n\n');
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.substring(6));
+                                if (data.type === 'text') {
+                                    fullText += data.content;
+                                }
+                            } catch (e) { }
+                        }
+                    }
+                }
+
+                log('log2', `收到 ${chunkCount} 个数据块`, 'info');
+                log('log2', `响应内容 (${fullText.length}字): ${fullText.substring(0, 200)}...`, 'success');
+
+                if (fullText.length > 0) {
+                    setStatus(2, 'success');
+                    window.testConversation = [
+                        { role: 'user', content: '你好，请简短介绍一下INTJ' },
+                        { role: 'assistant', content: fullText }
+                    ];
+                    return true;
+                } else {
+                    throw new Error('响应内容为空');
+                }
+            } catch (e) {
+                log('log2', `❌ 聊天测试失败: ${e.message}`, 'error');
+                setStatus(2, 'failed');
+                return false;
+            }
+        }
+
+        // 测试3: 认知分析API
+        async function testCognitive() {
+            setStatus(3, 'running');
+            document.getElementById('log3').innerHTML = '';
+            document.getElementById('cognitive-result').style.display = 'none';
+
+            // 使用之前的对话或模拟对话
+            const conversation = window.testConversation || [
+                { role: 'user', content: '我最近总是感到迷茫，不知道自己真正想要什么' },
+                { role: 'assistant', content: '你描述的迷茫感是很多人在人生转折点会经历的。让我们一起分析一下...' }
+            ];
+
+            try {
+                log('log3', '发送对话历史进行认知分析...', 'info');
+                log('log3', `对话轮数: ${conversation.length}`, 'info');
+
+                const res = await fetch(`${API_BASE}/api/v1/cognitive/analyze-chain`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ conversation })
+                });
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                const data = await res.json();
+                log('log3', '✅ 认知分析成功!', 'success');
+
+                // 显示结果
+                const resultDiv = document.getElementById('cognitive-result');
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `
+                    <div class="result-item">
+                        <div class="result-label">🎯 核心问题</div>
+                        <div class="result-value">${data.core_problem || '无'}</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-label">🔄 思维模式</div>
+                        <div class="result-value">${data.cognitive_pattern || '无'}</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-label">👁️ 盲点</div>
+                        <div class="result-value">${data.blind_spot || '无'}</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-label">✨ 潜力</div>
+                        <div class="result-value">${data.potential || '无'}</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-label">🚀 下一步行动</div>
+                        <div class="result-value" style="color: #a5b4fc; font-weight: 600;">${data.next_action || '无'}</div>
+                    </div>
+                `;
+
+                setStatus(3, 'success');
+                return true;
+            } catch (e) {
+                log('log3', `❌ 认知分析失败: ${e.message}`, 'error');
+                setStatus(3, 'failed');
+                return false;
+            }
+        }
+
+        // 一键测试
+        async function runAllTests() {
+            const summary = document.getElementById('summary');
+            summary.style.display = 'block';
+            summary.innerHTML = '';
+
+            const startTime = Date.now();
+            summary.innerHTML += '<span class="log-info">🚀 开始自动化测试...</span>\n';
+
+            const results = {
+                api: await testAPI(),
+                chat: await testChat(),
+                cognitive: await testCognitive()
+            };
+
+            const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+            const passed = Object.values(results).filter(v => v).length;
+            const total = Object.keys(results).length;
+
+            summary.innerHTML += '\n';
+            summary.innerHTML += `<span class="log-info">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</span>\n`;
+            summary.innerHTML += `<span class="${passed === total ? 'log-success' : 'log-error'}">📊 测试结果: ${passed}/${total} 通过</span>\n`;
+            summary.innerHTML += `<span class="log-info">⏱️ 耗时: ${elapsed}秒</span>\n`;
+
+            if (passed === total) {
+                summary.innerHTML += `<span class="log-success">✅ 所有测试通过！功能正常运行。</span>\n`;
+            } else {
+                summary.innerHTML += `<span class="log-error">⚠️ 部分测试失败，请检查后端服务。</span>\n`;
+            }
+        }
+    </script>
+</body>
+
+</html>

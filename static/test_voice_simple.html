@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GLM 语音测试 - 简化版</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+
+        .status {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            background: #2a2a2a;
+        }
+
+        .connected {
+            background: #2d5016;
+        }
+
+        .error {
+            background: #5c1a1a;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 18px;
+            margin: 10px 5px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #4CAF50;
+            color: white;
+        }
+
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+
+        #log {
+            background: #000;
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+        }
+
+        .log-info {
+            color: #4CAF50;
+        }
+
+        .log-error {
+            color: #f44336;
+        }
+
+        .log-warn {
+            color: #ff9800;
+        }
+
+        input {
+            padding: 10px;
+            width: 70%;
+            font-size: 16px;
+            border-radius: 5px;
+            border: 1px solid #444;
+            background: #2a2a2a;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🎤 GLM 语音对话测试</h1>
+
+    <div id="status" class="status">
+        状态: 未连接
+    </div>
+
+    <div>
+        <button id="connectBtn" onclick="connect()">连接服务器</button>
+        <button id="disconnectBtn" onclick="disconnect()" disabled>断开连接</button>
+    </div>
+
+    <div style="margin: 20px 0;">
+        <input type="text" id="textInput" placeholder="输入文字消息测试..." />
+        <button onclick="sendText()" id="sendTextBtn" disabled>发送文字</button>
+    </div>
+
+    <div>
+        <button id="recordBtn" onclick="startRecording()" disabled>🎤 开始录音</button>
+        <button id="stopBtn" onclick="stopRecording()" disabled>⏹️ 停止录音</button>
+    </div>
+
+    <h3>日志:</h3>
+    <div id="log"></div>
+
+    <script>
+        let ws = null;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        const WS_URL = 'ws://192.168.31.132:8000/api/v1/live-chat/ws/stepaudio';
+
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function updateStatus(message, isConnected = false, isError = false) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = `状态: ${message}`;
+            statusDiv.className = 'status ' + (isError ? 'error' : isConnected ? 'connected' : '');
+        }
+
+        function connect() {
+            log('正在连接到: ' + WS_URL);
+            updateStatus('正在连接...');
+
+            try {
+                ws = new WebSocket(WS_URL);
+
+                ws.onopen = () => {
+                    log('✅ WebSocket 连接成功！', 'info');
+                    updateStatus('已连接', true);
+                    document.getElementById('connectBtn').disabled = true;
+                    document.getElementById('disconnectBtn').disabled = false;
+                    document.getElementById('recordBtn').disabled = false;
+                    document.getElementById('sendTextBtn').disabled = false;
+                };
+
+                ws.onmessage = (event) => {
+                    if (event.data instanceof Blob) {
+                        log(`📥 收到音频数据: ${event.data.size} bytes`, 'info');
+                        // 可以在这里播放音频
+                    } else {
+                        try {
+                            const data = JSON.parse(event.data);
+                            log(`📥 收到消息: ${data.type} - ${JSON.stringify(data).substring(0, 100)}`, 'info');
+                            if (data.type === 'text') {
+                                log(`💬 AI 回复: ${data.content}`, 'info');
+                            }
+                        } catch (e) {
+                            log(`📥 收到文本: ${event.data.substring(0, 100)}`, 'info');
+                        }
+                    }
+                };
+
+                ws.onerror = (error) => {
+                    log('❌ WebSocket 错误: ' + error, 'error');
+                    updateStatus('连接错误', false, true);
+                };
+
+                ws.onclose = () => {
+                    log('🔌 WebSocket 已断开', 'warn');
+                    updateStatus('已断开');
+                    document.getElementById('connectBtn').disabled = false;
+                    document.getElementById('disconnectBtn').disabled = true;
+                    document.getElementById('recordBtn').disabled = true;
+                    document.getElementById('sendTextBtn').disabled = true;
+                };
+            } catch (error) {
+                log('❌ 连接失败: ' + error.message, 'error');
+                updateStatus('连接失败', false, true);
+            }
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+
+        function sendText() {
+            const input = document.getElementById('textInput');
+            const text = input.value.trim();
+            if (!text || !ws || ws.readyState !== WebSocket.OPEN) {
+                log('❌ 无法发送: 未连接或输入为空', 'error');
+                return;
+            }
+
+            const message = JSON.stringify({
+                type: 'text',
+                content: text
+            });
+
+            ws.send(message);
+            log(`📤 发送文字: ${text}`, 'info');
+            input.value = '';
+        }
+
+        // PCM 录音逻辑
+        let audioContext = null;
+        let processor = null;
+        let inputStream = null;
+
+        async function startRecording() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 }); // 强制 16kHz
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        sampleRate: 16000
+                    }
+                });
+
+                inputStream = audioContext.createMediaStreamSource(stream);
+
+                // 创建 ScriptProcessorNode 用于获取原生 PCM 数据
+                processor = audioContext.createScriptProcessor(4096, 1, 1);
+
+                processor.onaudioprocess = (e) => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        const inputData = e.inputBuffer.getChannelData(0);
+
+                        // 将 Float32 转换为 Int16 PCM
+                        const pcmData = new Int16Array(inputData.length);
+                        for (let i = 0; i < inputData.length; i++) {
+                            let s = Math.max(-1, Math.min(1, inputData[i]));
+                            s = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                            pcmData[i] = s;
+                        }
+
+                        ws.send(pcmData.buffer);
+                        // 减少日志频率
+                        // log(`📤 发送 PCM 音频块: ${pcmData.byteLength} bytes`, 'info');
+                    }
+                };
+
+                inputStream.connect(processor);
+                processor.connect(audioContext.destination);
+
+                log('🎤 开始录音 (PCM 16k)...', 'info');
+                document.getElementById('recordBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+            } catch (error) {
+                log('❌ 录音失败: ' + error.message, 'error');
+            }
+        }
+
+        function stopRecording() {
+            if (processor && inputStream) {
+                processor.disconnect();
+                inputStream.disconnect();
+                if (audioContext) {
+                    audioContext.close();
+                }
+                processor = null;
+                inputStream = null;
+                audioContext = null;
+
+                log('⏹️ 停止录音', 'info');
+                document.getElementById('recordBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+
+                // 发送结束信号
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'input_audio_buffer.commit' }));
+                    log('📤 发送音频结束信号', 'info');
+                }
+            }
+        }
+
+        // 回车发送
+        document.getElementById('textInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendText();
+            }
+        });
+
+        log('页面加载完成，点击"连接服务器"开始', 'info');
+    </script>
+</body>
+
+</html>
