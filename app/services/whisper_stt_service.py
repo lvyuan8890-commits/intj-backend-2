@@ -1,6 +1,6 @@
 """
-Whisper STT Service - 语音识别服务
-使用 faster-whisper 进行本地语音识别
+Whisper STT Service - 语音识别服务（可选）
+云托管环境中不可用时会优雅降级
 """
 
 import os
@@ -9,20 +9,30 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
+# 尝试导入 faster-whisper（云托管可能不可用）
+try:
+    from faster_whisper import WhisperModel
+    WHISPER_AVAILABLE = True
+except ImportError:
+    WHISPER_AVAILABLE = False
+    logger.warning("[Whisper] faster-whisper not installed, STT will be disabled")
+
+
 class WhisperSTTService:
     """
     基于 Faster-Whisper 的语音识别服务
+    云托管环境中不可用时返回提示信息
     """
 
     def __init__(self, preload: bool = False):
         self.model = None
-        self.model_size = "tiny"  # tiny 更快，base 更准
-        self.device = "cuda"  # GPU 加速
-        self.compute_type = "float16"  # GPU 使用 float16
+        self.model_size = "tiny"
+        self.device = "cuda"
+        self.compute_type = "float16"
         self._loading = False
+        self.available = WHISPER_AVAILABLE
         
-        if preload:
-            # 后台线程加载，不阻塞服务启动
+        if preload and self.available:
             import threading
             def load_in_background():
                 self._loading = True
@@ -36,15 +46,15 @@ class WhisperSTTService:
             logger.info("[Whisper] Model loading started in background thread")
         
     def _load_model(self):
+        if not self.available:
+            return
+            
         if self.model is not None:
             return
 
         try:
-            from faster_whisper import WhisperModel
-            
             logger.info(f"Loading Whisper {self.model_size} model on {self.device}...")
             
-            # 尝试 GPU，失败则回退到 CPU
             try:
                 self.model = WhisperModel(
                     self.model_size, 
@@ -65,34 +75,27 @@ class WhisperSTTService:
                 
         except Exception as e:
             logger.error(f"Failed to load Whisper model: {e}", exc_info=True)
-            raise e
+            self.available = False
 
     async def transcribe(self, audio_path: str, language: str = "zh") -> str:
-        """
-        Transcribe audio file to text (non-blocking)
-        
-        Args:
-            audio_path: Path to audio file
-            language: Language code (zh, en, etc.)
+        """Transcribe audio file to text (non-blocking)"""
+        if not self.available:
+            return "[语音识别服务在云端环境不可用，请使用微信同声传译插件]"
             
-        Returns:
-            Transcribed text
-        """
         import asyncio
-        
-        # Run the blocking Whisper operation in a thread pool
         loop = asyncio.get_event_loop()
         return await loop.run_in_executor(None, self._transcribe_sync, audio_path, language)
     
     def _transcribe_sync(self, audio_path: str, language: str = "zh") -> str:
         """Synchronous transcription (runs in thread pool)"""
         
-        # 如果模型正在加载，返回提示
+        if not self.available:
+            return "[语音识别服务不可用]"
+        
         if self._loading:
             logger.warning("[Whisper] Model is still loading, please wait...")
             return "[语音识别模型正在加载，请稍后再试]"
         
-        # 如果模型未加载，尝试加载
         if self.model is None:
             self._load_model()
         
@@ -100,7 +103,6 @@ class WhisperSTTService:
             logger.error("[Whisper] Model not loaded!")
             return "[语音识别模型加载失败]"
         
-        # 检查文件是否存在
         if not os.path.exists(audio_path):
             logger.error(f"[Whisper] Audio file not found: {audio_path}")
             return ""
@@ -109,18 +111,16 @@ class WhisperSTTService:
         logger.info(f"[Whisper] Processing audio file: {audio_path} ({file_size} bytes)")
         
         try:
-            # Transcribe
             segments, info = self.model.transcribe(
                 audio_path, 
                 language=language,
                 beam_size=5,
-                vad_filter=True,  # 过滤静音部分
+                vad_filter=True,
                 vad_parameters=dict(
                     min_silence_duration_ms=500
                 )
             )
             
-            # 合并所有 segments
             text_parts = []
             for segment in segments:
                 text_parts.append(segment.text)
@@ -136,6 +136,5 @@ class WhisperSTTService:
             return ""
 
 
-# Global Instance - preload=True enables loading at startup
-whisper_stt_service = WhisperSTTService(preload=True)
-
+# Global Instance - preload only if available
+whisper_stt_service = WhisperSTTService(preload=WHISPER_AVAILABLE)

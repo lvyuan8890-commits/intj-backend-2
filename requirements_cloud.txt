@@ -1,4 +1,4 @@
-# 云托管完整依赖
+# 云托管依赖（移除本地大型模型，保留 API 调用方式）
 fastapi
 uvicorn[standard]
 pydantic
@@ -11,20 +11,30 @@ websockets
 sniffio
 anyio
 
-# AI Services (API 方式调用)
+# AI Services (API 方式)
 zhipuai
 
-# LangChain (轻量)
+# LangChain
+langchain
 langchain-core
 langchain-community
 
 # Vector DB
 chromadb
 
+# TTS (edge-tts 是轻量级的在线服务)
+edge-tts
+
 # Authentication
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 bcrypt==4.2.1
 
-# Numpy for basic operations
+# Redis (optional - 如果没有 Redis 会优雅降级)
+redis
+
+# Numpy
 numpy
+
+# PostgreSQL driver (轻量 SQLite 驱动已内置)
+# psycopg2-binary  # 暂时不需要，使用 SQLite
