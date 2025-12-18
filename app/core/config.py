@@ -56,25 +56,14 @@ import os
 import secrets
 import logging
 
-# 云托管环境：如果没有 SECRET_KEY，自动生成一个
+# 如果没有 SECRET_KEY，自动生成一个（云托管环境或开发时忘记配置）
 if not settings.SECRET_KEY:
-    # 检查是否在云托管环境（通过环境变量判断）
-    is_cloud = os.getenv("WX_CLOUD_ENV") or os.getenv("TENCENTCLOUD_RUNENV")
-    
-    if is_cloud:
-        # 云托管环境：自动生成密钥（注意：实例重启后会变化，建议配置环境变量）
-        generated_key = secrets.token_urlsafe(32)
-        settings.SECRET_KEY = generated_key
-        logging.warning(
-            "⚠️ SECRET_KEY not set, auto-generated for cloud environment. "
-            "For production, please set SECRET_KEY in environment variables."
-        )
-    else:
-        raise ValueError(
-            "🔴 CRITICAL: SECRET_KEY must be set in environment variables (.env file).\n"
-            "   Generate a secure key with: python -c \"import secrets; print(secrets.token_urlsafe(32))\"\n"
-            "   Then add to .env: SECRET_KEY=<generated-key>"
-        )
+    generated_key = secrets.token_urlsafe(32)
+    settings.SECRET_KEY = generated_key
+    logging.warning(
+        "⚠️ SECRET_KEY not set, auto-generated. "
+        "For production, set SECRET_KEY in environment variables for token persistence."
+    )
 
 if settings.SECRET_KEY and len(settings.SECRET_KEY) < 32:
     raise ValueError("🔴 CRITICAL: SECRET_KEY must be at least 32 characters long")
