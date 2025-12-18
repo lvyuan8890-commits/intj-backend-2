@@ -1,4 +1,4 @@
-# 云托管精简版依赖（移除大型本地模型）
+# 云托管完整依赖
 fastapi
 uvicorn[standard]
 pydantic
@@ -8,11 +8,23 @@ python-multipart
 httpx
 sqlalchemy
 websockets
+sniffio
+anyio
 
 # AI Services (API 方式调用)
 zhipuai
+
+# LangChain (轻量)
+langchain-core
+langchain-community
+
+# Vector DB
+chromadb
 
 # Authentication
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 bcrypt==4.2.1
+
+# Numpy for basic operations
+numpy
