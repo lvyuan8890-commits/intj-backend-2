@@ -1,0 +1,18 @@
+# 云托管精简版依赖（移除大型本地模型）
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+python-multipart
+httpx
+sqlalchemy
+websockets
+
+# AI Services (API 方式调用)
+zhipuai
+
+# Authentication
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+bcrypt==4.2.1

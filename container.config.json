@@ -1,0 +1,17 @@
+{
+    "containerPort": 80,
+    "dockerfilePath": "Dockerfile",
+    "buildDir": "",
+    "minNum": 0,
+    "maxNum": 5,
+    "cpu": 0.5,
+    "mem": 1,
+    "policyType": "cpu",
+    "policyThreshold": 60,
+    "envParams": {},
+    "customLogs": {
+        "path": "/app/logs",
+        "filePattern": "*.log"
+    },
+    "initialDelaySeconds": 2
+}
