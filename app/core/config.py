@@ -52,19 +52,33 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
+import os
+import secrets
+import logging
 
-
+# 云托管环境：如果没有 SECRET_KEY，自动生成一个
 if not settings.SECRET_KEY:
-    raise ValueError(
-        "🔴 CRITICAL: SECRET_KEY must be set in environment variables (.env file).\n"
-        "   Generate a secure key with: python -c \"import secrets; print(secrets.token_urlsafe(32))\"\n"
-        "   Then add to .env: SECRET_KEY=<generated-key>"
-    )
+    # 检查是否在云托管环境（通过环境变量判断）
+    is_cloud = os.getenv("WX_CLOUD_ENV") or os.getenv("TENCENTCLOUD_RUNENV")
+    
+    if is_cloud:
+        # 云托管环境：自动生成密钥（注意：实例重启后会变化，建议配置环境变量）
+        generated_key = secrets.token_urlsafe(32)
+        settings.SECRET_KEY = generated_key
+        logging.warning(
+            "⚠️ SECRET_KEY not set, auto-generated for cloud environment. "
+            "For production, please set SECRET_KEY in environment variables."
+        )
+    else:
+        raise ValueError(
+            "🔴 CRITICAL: SECRET_KEY must be set in environment variables (.env file).\n"
+            "   Generate a secure key with: python -c \"import secrets; print(secrets.token_urlsafe(32))\"\n"
+            "   Then add to .env: SECRET_KEY=<generated-key>"
+        )
 
-if len(settings.SECRET_KEY) < 32:
+if settings.SECRET_KEY and len(settings.SECRET_KEY) < 32:
     raise ValueError("🔴 CRITICAL: SECRET_KEY must be at least 32 characters long")
 
 # Warn about insecure CORS in production
-import os
 if settings.BACKEND_CORS_ORIGINS == "*" and os.getenv("ENVIRONMENT") == "production":
-    logging.error("🔴 CRITICAL: CORS is set to '*' in production. This is a serious security risk!")
+    logging.warning("⚠️ CORS is set to '*' in production. Consider restricting origins.")
