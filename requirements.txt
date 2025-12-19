@@ -1,7 +1,9 @@
 fastapi
 uvicorn
 pydantic
+pydantic[email]
 pydantic-settings
+email-validator
 langchain
 chromadb
 python-dotenv

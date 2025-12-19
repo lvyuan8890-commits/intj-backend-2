@@ -1,7 +1,7 @@
 # 云托管依赖（移除本地大型模型，保留 API 调用方式）
 fastapi
 uvicorn[standard]
-pydantic
+pydantic[email]
 pydantic-settings
 python-dotenv
 python-multipart
@@ -10,6 +10,7 @@ sqlalchemy
 websockets
 sniffio
 anyio
+email-validator
 
 # AI Services (API 方式)
 zhipuai
