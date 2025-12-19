@@ -28,6 +28,11 @@ class User(Base):
     nickname = Column(String(100), nullable=True)
     avatar_url = Column(String(500), nullable=True)
     
+    # 会员计划 V2.0
+    user_plan = Column(String(20), default='FREE', comment="会员等级: FREE|PLUS|LIFETIME")
+    daily_message_count = Column(Integer, default=0, comment="今日已发消息数")
+    last_reset_date = Column(String(20), nullable=True, comment="上次重置日期 YYYY-MM-DD")
+    
     # Cognitive Profile (Closed Loop)
     cognitive_stats = Column(JSON, nullable=True, comment="Persisted cognitive profile statistics (Ni/Te/Fi/Se scores, historical trends)")
     

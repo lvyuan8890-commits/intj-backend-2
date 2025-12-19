@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import chat, intj, auth, conversation, training, live_chat, cognitive, subscription, onboarding, progress, achievement, love_mentor
+from app.api.v1.endpoints import chat, intj, auth, conversation, training, live_chat, cognitive, subscription, onboarding, progress, achievement, love_mentor, wx_auth
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
@@ -14,5 +14,6 @@ api_router.include_router(onboarding.router, prefix="/onboarding", tags=["onboar
 api_router.include_router(progress.router, prefix="/progress", tags=["progress"])
 api_router.include_router(achievement.router, prefix="/achievement", tags=["achievement"])
 api_router.include_router(love_mentor.router, prefix="/love", tags=["love-mentor"])
+api_router.include_router(wx_auth.router, prefix="/wx", tags=["wechat"])
 
 
