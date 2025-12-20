@@ -21,8 +21,8 @@ RUN pip install --no-cache-dir -r requirements_cloud.txt
 # 复制应用代码
 COPY . .
 
-# 暴露端口（改为 8080 避免特权端口问题）
-EXPOSE 8080
+# 暴露端口
+EXPOSE 80
 
 # 启动命令（生产环境不使用 --reload）
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "80"]
