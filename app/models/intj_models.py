@@ -99,3 +99,9 @@ class TTSRequest(BaseModel):
 class TTSResponse(BaseModel):
     """TTS 响应"""
     audio_url: str = Field(..., description="音频 URL")
+
+
+class STTBase64Request(BaseModel):
+    """Base64 编码的音频请求"""
+    audio_base64: str = Field(..., description="Base64 编码的音频数据")
+    format: str = Field("mp3", description="音频格式")

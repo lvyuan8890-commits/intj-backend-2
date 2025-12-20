@@ -11,6 +11,7 @@ import json
 import asyncio
 from sqlalchemy.orm import Session
 
+from pydantic import BaseModel as PydanticBaseModel
 from app.models.intj_models import (
     StartTrainingRequest,
     ChatRequest,
@@ -20,7 +21,8 @@ from app.models.intj_models import (
     ResetSessionResponse,
     TTSRequest,
     TTSResponse,
-    STTResponse
+    STTResponse,
+    STTBase64Request
 )
 from fastapi import UploadFile, File
 from app.services.intj_service import intj_service
@@ -248,6 +250,50 @@ async def stt(audio_file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+
+
+@router.post("/stt/base64", response_model=STTResponse)
+async def stt_base64(request: STTBase64Request):
+    """
+    语音转文字接口 (Base64 版本)
+    接收 base64 编码的音频数据，绕过微信 uploadFile 域名限制
+    
+    Args:
+        request: 包含 base64 编码音频和格式的请求
+        
+    Returns:
+        识别的文字
+    """
+    import base64
+    import tempfile
+    import os
+    
+    try:
+        # 解码 base64 音频数据
+        audio_data = base64.b64decode(request.audio_base64)
+        
+        # 创建临时文件
+        suffix = f".{request.format}"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp_file:
+            tmp_file.write(audio_data)
+            tmp_path = tmp_file.name
+        
+        try:
+            # 调用 STT 服务
+            result = await intj_service.speech_to_text_from_path(tmp_path)
+            if result.get("status") == "error":
+                raise HTTPException(status_code=500, detail=result.get("detail", "STT failed"))
+            return STTResponse(**result)
+        finally:
+            # 清理临时文件
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+                
+    except Exception as e:
+        logger.error(f"STT Base64 error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.post("/tts", response_model=TTSResponse)
 async def tts(request: TTSRequest):
     """
@@ -273,7 +319,6 @@ async def tts(request: TTSRequest):
 
 # ========== 思维工具 API ==========
 
-from pydantic import BaseModel as PydanticBaseModel
 
 class ThinkingRequest(PydanticBaseModel):
     """思维工具请求"""
