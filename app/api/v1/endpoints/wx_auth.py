@@ -116,9 +116,12 @@ def get_trial_limit(user_plan: str) -> int:
 
 # ========== API 端点 ==========
 
+from fastapi import Request
+
 @router.post("/login", response_model=WxLoginResponse)
 async def wx_login(
     request: WxLoginRequest,
+    request_obj: Request,
     db: Session = Depends(get_db)
 ):
     """
@@ -128,47 +131,59 @@ async def wx_login(
     2. 查找或创建用户
     3. 返回完整用户信息 + JWT Token
     """
-    # 检查微信配置
-    if not settings.WX_APPID or not settings.WX_SECRET:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="微信小程序配置未完成"
-        )
+    # 0. [云托管优化] 优先从 Header 获取 OpenID
+    # 当使用 wx.cloud.callContainer 调用时，微信会注入 X-WX-OPENID 头
+    # 这是最安全、最快、最可靠的方式，不需要调用微信 API
+    header_openid = None
+    if request_obj:  # 确保 request 对象存在
+        header_openid = request_obj.headers.get("x-wx-openid")
     
-    # 调用微信 code2Session API
-    wx_url = "https://api.weixin.qq.com/sns/jscode2session"
-    params = {
-        "appid": settings.WX_APPID,
-        "secret": settings.WX_SECRET,
-        "js_code": request.code,
-        "grant_type": "authorization_code"
-    }
-    
-    try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.get(wx_url, params=params)
-            wx_data = resp.json()
-    except Exception as e:
-        logger.error(f"微信 API 调用失败: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="微信登录失败，请重试"
-        )
-    
-    # 检查微信返回结果
-    if "errcode" in wx_data and wx_data["errcode"] != 0:
-        logger.error(f"微信登录错误: {wx_data}")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"微信登录失败: {wx_data.get('errmsg', '未知错误')}"
-        )
-    
-    openid = wx_data.get("openid")
-    if not openid:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="无法获取 openid"
-        )
+    if header_openid:
+        openid = header_openid
+        logger.info(f"Using OpenID from header: {openid}")
+    else:
+        # 1. 传统方式：用 code 换取 openid
+        # 检查微信配置
+        if not settings.WX_APPID or not settings.WX_SECRET:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="微信小程序配置未完成"
+            )
+        
+        # 调用微信 code2Session API
+        wx_url = "https://api.weixin.qq.com/sns/jscode2session"
+        params = {
+            "appid": settings.WX_APPID,
+            "secret": settings.WX_SECRET,
+            "js_code": request.code,
+            "grant_type": "authorization_code"
+        }
+        
+        try:
+            async with httpx.AsyncClient() as client:
+                resp = await client.get(wx_url, params=params)
+                wx_data = resp.json()
+        except Exception as e:
+            logger.error(f"微信 API 调用失败: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="微信登录失败，请重试"
+            )
+        
+        # 检查微信返回结果
+        if "errcode" in wx_data and wx_data["errcode"] != 0:
+            logger.error(f"微信登录错误: {wx_data}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"微信登录失败: {wx_data.get('errmsg', '未知错误')}"
+            )
+        
+        openid = wx_data.get("openid")
+        if not openid:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="无法获取 openid"
+            )
     
     # 查找或创建用户
     user = db.query(User).filter(User.wx_openid == openid).first()
