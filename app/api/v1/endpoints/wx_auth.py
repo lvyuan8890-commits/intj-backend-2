@@ -137,6 +137,7 @@ async def wx_login(
     header_openid = None
     if request_obj:  # 确保 request 对象存在
         # 调试：打印所有收到的 headers
+        logger.info("VERSION: CHECK_LOGIN_FIX_V3") # 强制更新标识
         all_headers = dict(request_obj.headers)
         logger.info(f"[DEBUG] All headers: {all_headers}")
         
