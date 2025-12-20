@@ -446,6 +446,39 @@ class INTJService:
                 "detail": str(e)
             }
 
+    async def speech_to_text_from_path(self, audio_path: str) -> Dict:
+        """
+        语音转文字 (STT) - 从文件路径
+        用于 base64 上传场景，音频已解码并保存为临时文件
+        """
+        try:
+            from app.services.whisper_stt_service import whisper_stt_service
+            
+            logger.info(f"[STT] Processing audio from path: {audio_path}")
+            
+            # 直接使用 Whisper 进行转录
+            text = await whisper_stt_service.transcribe(audio_path, language="zh")
+            logger.info(f"[STT] Transcription result: '{text[:50]}...'" if text else "[STT] Empty result")
+            
+            if not text or text.strip() == "":
+                return {
+                    "text": "",
+                    "status": "success",
+                    "detail": "No speech detected"
+                }
+                
+            return {
+                "text": text,
+                "status": "success"
+            }
+        except Exception as e:
+            logger.error(f"STT from path Error: {e}", exc_info=True)
+            return {
+                "text": "[语音识别失败]", 
+                "status": "error",
+                "detail": str(e)
+            }
+
     def clean_text_for_tts(self, text: str) -> str:
         """清理文本用于 TTS（已废弃，保留兼容性）"""
         text = re.sub(r'\*\*([^*]+)\*\*', r'\1', text)
