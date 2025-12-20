@@ -170,7 +170,8 @@ async def wx_login(
         }
         
         try:
-            async with httpx.AsyncClient() as client:
+            # 禁用 SSL 验证（云托管环境证书问题的临时解决方案）
+            async with httpx.AsyncClient(verify=False) as client:
                 resp = await client.get(wx_url, params=params)
                 wx_data = resp.json()
         except Exception as e:
