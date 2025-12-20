@@ -136,7 +136,17 @@ async def wx_login(
     # 这是最安全、最快、最可靠的方式，不需要调用微信 API
     header_openid = None
     if request_obj:  # 确保 request 对象存在
-        header_openid = request_obj.headers.get("x-wx-openid")
+        # 调试：打印所有收到的 headers
+        all_headers = dict(request_obj.headers)
+        logger.info(f"[DEBUG] All headers: {all_headers}")
+        
+        # 尝试不同的大小写
+        header_openid = (
+            request_obj.headers.get("x-wx-openid") or
+            request_obj.headers.get("X-WX-OPENID") or
+            request_obj.headers.get("X-Wx-Openid")
+        )
+        logger.info(f"[DEBUG] Header OpenID: {header_openid}")
     
     if header_openid:
         openid = header_openid
