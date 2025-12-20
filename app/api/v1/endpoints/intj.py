@@ -88,7 +88,8 @@ async def chat(
             generate_audio=request.generate_audio,
             voice=request.voice,
             db=db,
-            conversation_id=request.conversation_id
+            conversation_id=request.conversation_id,
+            history=request.history
         )
         
         return ChatResponse(**result)
@@ -117,7 +118,7 @@ async def stream_chat(
         user_id = request.user_id if request.user_id else "anonymous"
         
         async def event_generator():
-            async for chunk in intj_service.stream_chat(user_id, request.message):
+            async for chunk in intj_service.stream_chat(user_id, request.message, request.history):
                 # Check if chunk is JSON (metadata) or Text
                 # intj_service yields JSON line for meta, then text chunks
                 # We need to format them as SSE "data: ..."

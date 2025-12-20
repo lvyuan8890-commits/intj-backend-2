@@ -34,6 +34,7 @@ class ChatRequest(BaseModel):
     conversation_id: Optional[int] = Field(None, description="会话 ID (可选)")
     voice: Optional[str] = Field("zh-CN-XiaoxiaoNeural", description="语音名称")
     generate_audio: bool = Field(False, description="是否生成音频")
+    history: Optional[List[dict]] = Field(None, description="对话历史")
 
 
 class ChatResponse(BaseModel):

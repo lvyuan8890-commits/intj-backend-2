@@ -247,7 +247,8 @@ class INTJService:
         generate_audio: bool = False,
         voice: str = "zh-CN-XiaoxiaoNeural",
         db: Optional[Session] = None,
-        conversation_id: Optional[int] = None
+        conversation_id: Optional[int] = None,
+        history: Optional[list] = None
     ) -> Dict:
         """
         处理用户消息 (Enhanced Logic)
@@ -261,9 +262,12 @@ class INTJService:
         self._add_to_history(user_id, "user", message)
         
         # 1. Cognitive Diagnosis
-        # Get short history for context
-        history = [msg["content"] for msg in self._get_history(user_id)[-3:]]
-        diagnosis: DetectionResult = await self.cognitive_detector.detect(message, history)
+        # 使用前端传递的 history 或者内部 history
+        if history:
+            context_history = [msg.get("content", "") for msg in history[-5:]]
+        else:
+            context_history = [msg["content"] for msg in self._get_history(user_id)[-3:]]
+        diagnosis: DetectionResult = await self.cognitive_detector.detect(message, context_history)
         
         logger.info(f"Diagnosis for {user_id}: {diagnosis.json()}")
         
@@ -302,7 +306,7 @@ class INTJService:
             "suggested_actions": agent_response.suggested_actions
         }
 
-    async def stream_chat(self, user_id: str, message: str):
+    async def stream_chat(self, user_id: str, message: str, history: Optional[list] = None):
         """
         Streaming workflow:
         1. Diagnosis (Fast) -> Yield Meta Data
@@ -317,8 +321,12 @@ class INTJService:
         self._add_to_history(user_id, "user", message)
         
         # 1. Cognitive Diagnosis
-        history = [msg["content"] for msg in self._get_history(user_id)[-3:]]
-        diagnosis = await self.cognitive_detector.detect(message, history)
+        # 使用前端传递的 history 或者内部 history
+        if history:
+            context_history = [msg.get("content", "") for msg in history[-5:]]
+        else:
+            context_history = [msg["content"] for msg in self._get_history(user_id)[-3:]]
+        diagnosis = await self.cognitive_detector.detect(message, context_history)
         
         # Update Session State
         if diagnosis.primary_deficit == "Ni_Deficit":
